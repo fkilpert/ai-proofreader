@@ -1,0 +1,20 @@
+# Build output
+dist/
+node_modules/
+
+# Local Claude Code state
+.claude/
+
+# Editors
+.idea/
+.vscode/
+
+# Private notes and reviews, not part of the project
+reviews/
+
+# Local secrets
+.env
+.env.*
+
+# Benchmark raw results (the committed HTML report stays)
+bench/runs/*/*.jsonl

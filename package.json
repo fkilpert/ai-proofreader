@@ -1,0 +1,13 @@
+{
+  "name": "thunderbird-ai-proofreader",
+  "version": "0.5.0",
+  "description": "Mozilla Thunderbird extension to proofread emails using an OpenAI-compatible AI model with inline highlights.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build-xpi.mjs",
+    "bench": "node scripts/bench.mjs"
+  }
+}

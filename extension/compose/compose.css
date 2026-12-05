@@ -1,0 +1,62 @@
+/* CSS Custom Highlight API rules — zero DOM mutations inside the email body. */
+
+::highlight(ai-proofread-spelling) {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #dc2626;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+::highlight(ai-proofread-grammar) {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #2563eb;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+::highlight(ai-proofread-style) {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #9333ea;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
+
+::highlight(ai-proofread-active) {
+  background-color: rgba(37, 99, 235, 0.16);
+}
+
+/* The text being sent: pale mint, unlike the strong green of style suggestions in
+   "text marker" mode. */
+::highlight(ai-proofread-sending) {
+  background-color: rgba(150, 235, 205, 0.35);
+}
+
+/* "Text marker" highlight style: highlighter-pen backgrounds instead of wavy
+   lines, so they do not look like the built-in spell checker's underlines.
+   Pink = spelling, yellow = grammar, green = style. */
+
+::highlight(ai-proofread-spelling-bg) {
+  background-color: rgba(255, 64, 160, 0.38);
+}
+
+::highlight(ai-proofread-grammar-bg) {
+  background-color: rgba(255, 230, 0, 0.6);
+}
+
+::highlight(ai-proofread-style-bg) {
+  background-color: rgba(80, 230, 40, 0.45);
+}
+
+/* The word whose suggestion is open gets no extra mark in "text marker" mode: the open
+   popover already shows which word it belongs to (ai-proofread-active-bg has no rule). */
+
+/* On dark backgrounds, lighter text needs a less opaque marker to stay readable. */
+@media (prefers-color-scheme: dark) {
+  ::highlight(ai-proofread-spelling-bg) { background-color: rgba(255, 64, 160, 0.4); }
+  ::highlight(ai-proofread-grammar-bg)  { background-color: rgba(255, 220, 0, 0.32); }
+  ::highlight(ai-proofread-style-bg)    { background-color: rgba(80, 230, 40, 0.3); }
+  ::highlight(ai-proofread-sending)     { background-color: rgba(120, 220, 190, 0.18); }
+}

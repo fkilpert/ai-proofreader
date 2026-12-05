@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proofreader benchmark round 0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a newspaper graphics desk reporting a screening run, finding first, plain and exact.
+   IDEA: a lab test sheet — one chart of quality against speed, then the full score sheet.
+   PICTURE: scatter of F1 against median seconds per model, the 120 s limit drawn as a wall.
+   COLOUR and TYPE: ice ground, ink text, one hot pink for failures and dropped models; Space Grotesk + Inter.
+   LAYOUT: headline and three figures, chart full width, score table, per-model details, method. */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--soft:light-dark(#3d5a66,#9cc3d0);--line:light-dark(#b5d6e1,#1d4655);--card:light-dark(#ffffff,#0b2f3d);--hot:#ff2e7e;--ok:light-dark(#06222e,#dff1f7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1,h2{font-family:"Space Grotesk",system-ui,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.4vw,48px)}h2{font-size:24px;margin-top:1.2em}
+.lede{max-width:68ch;color:var(--soft);margin:0 0 1.4em}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.figs div{background:var(--card);border-radius:10px;padding:14px 16px}
+.figs b{display:block;font:700 clamp(26px,3.4vw,36px)/1.1 "Space Grotesk",sans-serif}
+.figs span{font-size:14px;color:var(--soft)}
+.fig{position:relative;min-height:380px;background:var(--card);border-radius:10px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.scroll{overflow-x:auto;background:var(--card);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--soft);white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.f1{font-weight:600}td.full{font-weight:600}
+tr.drop td,tr.noaccess td{color:var(--soft)}
+.findings{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.findings div{background:var(--card);border-radius:10px;padding:14px 16px;font-size:15px}
+.findings .decision{grid-column:1/-1;background:var(--ink);color:var(--bg)}
+.findings h3{font:700 17px/1.25 "Space Grotesk",sans-serif;margin:0 0 6px}
+.bad{color:var(--hot);font-weight:600}.fa{color:var(--hot);margin-left:4px;font-size:12px}
+small{font-size:13px}
+details{background:var(--card);border-radius:8px;padding:8px 14px;margin:6px 0}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details ul{margin:6px 0 4px;padding-left:18px;font-size:14px}
+q{quotes:"\201C" "\201D";font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.note{font-size:14px;color:var(--soft);max-width:75ch}
+.text{background:var(--card);border-radius:10px;padding:16px clamp(14px,2.5vw,24px);margin:12px 0}
+.text h3{font:700 19px/1.25 "Space Grotesk",sans-serif;margin:0 0 6px}.text h3 small{font:400 14px Inter,sans-serif;color:var(--soft)}
+.subj{margin:0 0 8px;font-size:15px}
+.body{white-space:pre-wrap;font-size:15px;line-height:1.7;max-width:80ch}
+mark{background:light-dark(#ffd3e4,#5a1534);color:inherit;border-radius:3px;padding:0 2px;text-decoration:line-through;text-decoration-color:var(--hot)}
+ins{text-decoration:none;color:light-dark(#00795a,#7fe3bf);font-weight:600;margin-left:3px}
+sup{color:var(--hot);font-size:11px;margin-left:1px}
+.keys{font-size:14px;margin:10px 0 0;padding-left:22px}.keys li{margin:2px 0}.keys small{color:var(--soft)}
+.legend{font-size:13px;color:var(--soft);margin:8px 2px 0}
+#chartkey{columns:2;column-gap:16px;padding-left:22px}#chartkey small{display:block}
+</style></head><body>
+<section class="band">
+<h1>deepseek-v4.1-flash-1017 scores best; qwen3.5-397b-a17b comes close in 5.8 s</h1>
+<p class="lede">Round 0 screening, 2026-12-05: every GWDG model once on each of 5 test emails, current prompt (P0), each model at its lowest thinking level, 120 s limit. 85 requests through the add-on's own request code.</p>
+<div class="figs">
+<div><b>12 of 13</b><span>tested models pass screening; 4 more not reachable with this key</span></div>
+<div><b>1.00</b><span>best F1 (deepseek-v4.1-flash-1017)</span></div>
+<div><b>6</b><span>failed or timed-out requests among tested models</span></div>
+<div><b>4.2 s</b><span>median time per answered request</span></div>
+</div>
+<div class="fig"><svg id="chart" role="img" aria-label="F1 against median seconds per model"></svg></div>
+<ol id="chartkey" class="legend" hidden></ol>
+<p class="legend">Each dot is one model; on a phone the numbers match the list above. Up is more accurate (F1), left is faster (median seconds, log scale). Pink dots are dropped. The dashed line is the 120 s limit.</p>
+</section>
+<section class="band"><h2>Findings</h2><div class="findings">
+<div class="decision"><h3>Decision: four models lead, the prompt stays</h3>deepseek-v4.1-flash-1017 (low), gemma-4-31b-it (off), qwen3.5-397b-a17b (off) and glm-5.3 (low) are the most accurate. The others are too weak, too slow or being retired. The results are clear enough that round 1 (prompt variants, more runs) is not run; the current prompt stays.</div>
+<div><h3>T1 was replaced and run again</h3>The first T1 was a published news article. It was replaced by a text written for this benchmark, with the same three kinds of error ("in" → "im", "vom" → "von" before a company name, a lower-case noun after "einem"), and every model was run on it again. The results for T2–T5 are from the first run.</div>
+<div><h3>deepseek-v4.1-flash-1017 got every error</h3>All 27 errors found and no false alarms, at "low" thinking: median 18 s, slowest 35 s. gemma-4-31b-it follows at F1 0.98 (13 s, thinking off; it missed one error in T1), then qwen3.5-397b-a17b (0.96, 6 s, one false alarm in T4) and glm-5.3 (0.96, 6 s; it missed two errors in T1). mistral-large reaches 0.94, but takes 40 s.</div>
+<div><h3>The news text (T1) is the hard one</h3>Only deepseek-v4.1-flash-1017 and qwen3.5-397b-a17b found all three errors. Of the 12 models that answered, 5 found "in" → "im", 5 found "vom" → "von" and 4 found "koop" → "Koop". qwen3-coder-next and qwen3-omni found none; deepseek-v4-flash-0731 changed "koop-Rollenspiel" to "Kooperations-Rollenspiel", and qwen3-30b-a3b-instruct rewrote the place name instead of fixing "in".</div>
+<div><h3>No false alarms on the clean text</h3>No model flagged anything in T3, which has quotes „…“, names, a URL, an e-mail address and English loanwords. The quote-mark rewrites seen in Thunderbird did not show up here.</div>
+<div><h3>The levels taken from model cards work</h3>GWDG accepted "low" for deepseek-v4.1-flash-1017, glm-5.3 and mistral-large-4-1t-a52b, with no HTTP 400. mistral-large is accurate (0.94) but slow: median 40 s, slowest 79 s.</div>
+<div><h3>deepseek-v4-flash-0731 thinks without being asked</h3>No level was sent, yet on T5 it was still thinking after 14,241 tokens when the 120 s limit hit. The model table says it does not think by default; that is wrong and needs a probe with "none".</div>
+<div><h3>Four models are being retired</h3>mistral-medium-3.5-128b, qwen3.5-122b-a10b, openai-gpt-oss-120b and devstral-2-123b-instruct-2512 answer HTTP 403 "Not authorized to access this Model". GWDG is reducing its model list and phasing these out, so they were not tested.</div>
+<div><h3>meta-llama-3.1-8b-instruct answers with nothing</h3>Every request came back with an empty content field (finish reason "stop"). It is the only model dropped on its results.</div>
+<div><h3>Small models without thinking are fast but miss a lot</h3>qwen3-coder-next (0.72), qwen3-30b-a3b-instruct (0.73) and qwen3-omni (0.48) answer in a median 2–3 s. qwen3-omni also capitalised "vielen" after the greeting comma and changed "Terminabstimmung".</div>
+<div><h3>One answer key corrected</h3>T2 accepted "he is going" but not "he's going", so three correct fixes were first counted as wrong. The key now accepts both, and every score on this page uses the corrected key. All texts and keys are shown in full at the bottom.</div>
+</div>
+</section>
+<section class="band">
+<h2>Score sheet</h2>
+<p class="note">Per text: errors found / errors in the text; <span class="bad">+n✗</span> marks false alarms. T3 has no errors, so any flag there is a false alarm and counts double in precision. Hover a cell for its time.</p>
+<div class="scroll"><table>
+<thead><tr><th>Model</th><th>Thinking</th><th class="n">Recall</th><th class="n">Precision</th><th class="n">F1</th><th class="n">T1</th><th class="n">T2</th><th class="n">T3</th><th class="n">T4</th><th class="n">T5</th><th class="n">Median s</th><th class="n">Max s</th><th class="n">Failed</th><th>Screening</th></tr></thead>
+<tbody><tr class="keep">
+<td><b>deepseek-v4.1-flash-1017</b></td>
+<td>Low</td>
+<td class="n">1.00</td><td class="n">1.00</td><td class="n f1">1.00</td>
+<td class="n full" title="11.6 s · located 0 · false alarms 0">3/3</td><td class="n full" title="18.4 s · located 0 · false alarms 0">10/10</td><td class="n" title="3.0 s · located 0 · false alarms 0">clean</td><td class="n full" title="35.2 s · located 0 · false alarms 0">8/8</td><td class="n full" title="23.2 s · located 0 · false alarms 0">6/6</td>
+<td class="n">18.4</td><td class="n">35.2</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>gemma-4-31b-it</b></td>
+<td>Off</td>
+<td class="n">0.96</td><td class="n">1.00</td><td class="n f1">0.98</td>
+<td class="n" title="4.2 s · located 0 · false alarms 0">2/3</td><td class="n full" title="15.5 s · located 0 · false alarms 0">10/10</td><td class="n" title="0.5 s · located 0 · false alarms 0">clean</td><td class="n full" title="13.6 s · located 0 · false alarms 0">8/8</td><td class="n full" title="13.3 s · located 0 · false alarms 0">6/6</td>
+<td class="n">13.3</td><td class="n">15.5</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>qwen3.5-397b-a17b</b></td>
+<td>Off</td>
+<td class="n">0.96</td><td class="n">0.96</td><td class="n f1">0.96</td>
+<td class="n full" title="2.6 s · located 0 · false alarms 0">3/3</td><td class="n" title="7.8 s · located 0 · false alarms 0">9/10</td><td class="n" title="0.4 s · located 0 · false alarms 0">clean</td><td class="n" title="6.3 s · located 0 · false alarms 1">8/8<span class="fa">+1✗</span></td><td class="n full" title="5.8 s · located 0 · false alarms 0">6/6</td>
+<td class="n">5.8</td><td class="n">7.8</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>glm-5.3</b></td>
+<td>Low</td>
+<td class="n">0.93</td><td class="n">1.00</td><td class="n f1">0.96</td>
+<td class="n" title="1.8 s · located 0 · false alarms 0">1/3</td><td class="n full" title="6.3 s · located 0 · false alarms 0">10/10</td><td class="n" title="0.4 s · located 0 · false alarms 0">clean</td><td class="n full" title="10.6 s · located 0 · false alarms 0">8/8</td><td class="n full" title="10.0 s · located 0 · false alarms 0">6/6</td>
+<td class="n">6.3</td><td class="n">10.6</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>mistral-large-4-1t-a52b</b></td>
+<td>Low</td>
+<td class="n">0.93</td><td class="n">0.96</td><td class="n f1">0.94</td>
+<td class="n" title="37.6 s · located 0 · false alarms 0">2/3</td><td class="n full" title="40.4 s · located 0 · false alarms 0">10/10</td><td class="n" title="8.7 s · located 0 · false alarms 0">clean</td><td class="n full" title="78.7 s · located 0 · false alarms 0">8/8</td><td class="n" title="46.1 s · located 1 · false alarms 0">5/6</td>
+<td class="n">40.4</td><td class="n">78.7</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>glm-5.3-flash</b></td>
+<td>Low</td>
+<td class="n">0.89</td><td class="n">0.89</td><td class="n f1">0.89</td>
+<td class="n" title="2.0 s · located 0 · false alarms 0">1/3</td><td class="n full" title="27.4 s · located 0 · false alarms 0">10/10</td><td class="n" title="0.5 s · located 0 · false alarms 0">clean</td><td class="n" title="13.1 s · located 0 · false alarms 2">8/8<span class="fa">+2✗</span></td><td class="n" title="7.7 s · located 1 · false alarms 0">5/6</td>
+<td class="n">7.7</td><td class="n">27.4</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>qwen3.6-35b-a3b</b></td>
+<td>Off</td>
+<td class="n">0.81</td><td class="n">0.96</td><td class="n f1">0.88</td>
+<td class="n" title="0.8 s · located 0 · false alarms 0">1/3</td><td class="n full" title="4.2 s · located 0 · false alarms 0">10/10</td><td class="n" title="1.7 s · located 0 · false alarms 0">clean</td><td class="n" title="5.3 s · located 1 · false alarms 0">5/8</td><td class="n full" title="3.4 s · located 0 · false alarms 0">6/6</td>
+<td class="n">3.4</td><td class="n">5.3</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>qwen3.8-27b</b></td>
+<td>Off</td>
+<td class="n">0.81</td><td class="n">0.96</td><td class="n f1">0.88</td>
+<td class="n" title="1.8 s · located 0 · false alarms 0">1/3</td><td class="n" title="15.6 s · located 1 · false alarms 0">8/10</td><td class="n" title="0.5 s · located 0 · false alarms 0">clean</td><td class="n full" title="11.6 s · located 0 · false alarms 0">8/8</td><td class="n" title="8.8 s · located 0 · false alarms 0">5/6</td>
+<td class="n">8.8</td><td class="n">15.6</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>deepseek-v4-flash-0731</b></td>
+<td>Off</td>
+<td class="n">0.67</td><td class="n">0.95</td><td class="n f1">0.78</td>
+<td class="n" title="3.0 s · located 1 · false alarms 0">0/3</td><td class="n full" title="31.2 s · located 0 · false alarms 0">10/10</td><td class="n" title="3.1 s · located 0 · false alarms 0">clean</td><td class="n full" title="75.9 s · located 0 · false alarms 0">8/8</td><td class="n bad" title="Proofreading timed out after 120 s. The model was still thinking (about 14,241 tokens) and had not started the answer. A lower thinking level in Settings makes it faster.">timeout</td>
+<td class="n">31.2</td><td class="n">120</td>
+<td class="n"><span class="bad">1</span></td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>qwen3-30b-a3b-instruct-2507</b></td>
+<td>none</td>
+<td class="n">0.59</td><td class="n">0.94</td><td class="n f1">0.73</td>
+<td class="n" title="1.9 s · located 1 · false alarms 0">0/3</td><td class="n" title="3.1 s · located 0 · false alarms 0">9/10</td><td class="n" title="0.5 s · located 0 · false alarms 0">clean</td><td class="n" title="2.9 s · located 0 · false alarms 0">4/8</td><td class="n" title="2.1 s · located 0 · false alarms 0">3/6</td>
+<td class="n">2.1</td><td class="n">3.1</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>qwen3-coder-next</b></td>
+<td>none</td>
+<td class="n">0.63</td><td class="n">0.85</td><td class="n f1">0.72</td>
+<td class="n" title="0.3 s · located 0 · false alarms 0">0/3</td><td class="n" title="3.0 s · located 0 · false alarms 0">8/10</td><td class="n" title="0.3 s · located 0 · false alarms 0">clean</td><td class="n" title="3.5 s · located 3 · false alarms 0">5/8</td><td class="n" title="2.8 s · located 0 · false alarms 0">4/6</td>
+<td class="n">2.8</td><td class="n">3.5</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="keep">
+<td><b>qwen3-omni-30b-a3b-instruct</b></td>
+<td>none</td>
+<td class="n">0.37</td><td class="n">0.67</td><td class="n f1">0.48</td>
+<td class="n" title="0.2 s · located 0 · false alarms 0">0/3</td><td class="n" title="5.1 s · located 1 · false alarms 0">7/10</td><td class="n" title="0.3 s · located 0 · false alarms 0">clean</td><td class="n" title="14.8 s · located 1 · false alarms 3">1/8<span class="fa">+3✗</span></td><td class="n" title="1.8 s · located 0 · false alarms 0">2/6</td>
+<td class="n">1.8</td><td class="n">14.8</td>
+<td class="n">0</td>
+<td>keep</td></tr>
+<tr class="noaccess">
+<td><b>qwen3.5-122b-a10b</b></td>
+<td>Off</td>
+<td class="n">0.00</td><td class="n">0.00</td><td class="n f1">0.00</td>
+<td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: qwen3.5-122b-a10b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: qwen3.5-122b-a10b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: qwen3.5-122b-a10b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: qwen3.5-122b-a10b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: qwen3.5-122b-a10b">http</td>
+<td class="n">0.1</td><td class="n">0.1</td>
+<td class="n"><span class="bad">5</span></td>
+<td>not tested <small>HTTP 403: the key has no access</small></td></tr>
+<tr class="noaccess">
+<td><b>openai-gpt-oss-120b</b></td>
+<td>Low</td>
+<td class="n">0.00</td><td class="n">0.00</td><td class="n f1">0.00</td>
+<td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: openai-gpt-oss-120b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: openai-gpt-oss-120b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: openai-gpt-oss-120b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: openai-gpt-oss-120b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: openai-gpt-oss-120b">http</td>
+<td class="n">0.1</td><td class="n">0.1</td>
+<td class="n"><span class="bad">5</span></td>
+<td>not tested <small>HTTP 403: the key has no access</small></td></tr>
+<tr class="noaccess">
+<td><b>devstral-2-123b-instruct-2512</b></td>
+<td>none</td>
+<td class="n">0.00</td><td class="n">0.00</td><td class="n f1">0.00</td>
+<td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: devstral-2-123b-instruct-2512">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: devstral-2-123b-instruct-2512">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: devstral-2-123b-instruct-2512">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: devstral-2-123b-instruct-2512">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: devstral-2-123b-instruct-2512">http</td>
+<td class="n">0.1</td><td class="n">0.1</td>
+<td class="n"><span class="bad">5</span></td>
+<td>not tested <small>HTTP 403: the key has no access</small></td></tr>
+<tr class="noaccess">
+<td><b>mistral-medium-3.5-128b</b></td>
+<td>Off</td>
+<td class="n">0.00</td><td class="n">0.00</td><td class="n f1">0.00</td>
+<td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: mistral-medium-3.5-128b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: mistral-medium-3.5-128b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: mistral-medium-3.5-128b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: mistral-medium-3.5-128b">http</td><td class="n bad" title="HTTP 403 Forbidden: Not authorized to access this Model: mistral-medium-3.5-128b">http</td>
+<td class="n">0.1</td><td class="n">0.1</td>
+<td class="n"><span class="bad">5</span></td>
+<td>not tested <small>HTTP 403: the key has no access</small></td></tr>
+<tr class="drop">
+<td><b>meta-llama-3.1-8b-instruct</b></td>
+<td>none</td>
+<td class="n">0.00</td><td class="n">0.00</td><td class="n f1">0.00</td>
+<td class="n bad" title="The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).">empty</td><td class="n bad" title="The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).">empty</td><td class="n bad" title="The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).">empty</td><td class="n bad" title="The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).">empty</td><td class="n bad" title="The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).">empty</td>
+<td class="n">3.3</td><td class="n">4.8</td>
+<td class="n"><span class="bad">5</span></td>
+<td><span class="bad">drop</span> <small>every request failed</small></td></tr></tbody></table></div>
+<h2>What each model got wrong</h2>
+<details><summary>deepseek-v4.1-flash-1017 <small>F1 1.00</small></summary><ul><li><b>T1</b> 11.6 s: all correct</li><li><b>T2</b> 18.4 s: all correct</li><li><b>T3</b> 3.0 s: all correct</li><li><b>T4</b> 35.2 s: all correct</li><li><b>T5</b> 23.2 s: all correct</li></ul></details>
+<details><summary>gemma-4-31b-it <small>F1 0.98</small></summary><ul><li><b>T1</b> 4.2 s: missed <q>vom Nordlicht Studios</q></li><li><b>T2</b> 15.5 s: all correct</li><li><b>T3</b> 0.5 s: all correct</li><li><b>T4</b> 13.6 s: all correct</li><li><b>T5</b> 13.3 s: all correct</li></ul></details>
+<details><summary>qwen3.5-397b-a17b <small>F1 0.96</small></summary><ul><li><b>T1</b> 2.6 s: all correct</li><li><b>T2</b> 7.8 s: missed <q>However I</q></li><li><b>T3</b> 0.4 s: all correct</li><li><b>T4</b> 6.3 s: false alarm: <q>recht</q> → <q>Recht</q></li><li><b>T5</b> 5.8 s: all correct</li></ul></details>
+<details><summary>glm-5.3 <small>F1 0.96</small></summary><ul><li><b>T1</b> 1.8 s: missed <q>vom Nordlicht Studios</q>, <q>koop-Rollenspiel</q></li><li><b>T2</b> 6.3 s: all correct</li><li><b>T3</b> 0.4 s: all correct</li><li><b>T4</b> 10.6 s: all correct</li><li><b>T5</b> 10.0 s: all correct</li></ul></details>
+<details><summary>mistral-large-4-1t-a52b <small>F1 0.94</small></summary><ul><li><b>T1</b> 37.6 s: missed <q>in US-Bundesstaat</q></li><li><b>T2</b> 40.4 s: all correct</li><li><b>T3</b> 8.7 s: all correct</li><li><b>T4</b> 78.7 s: all correct</li><li><b>T5</b> 46.1 s: wrong fix: <q>das sich</q> → <q>dass sich</q></li></ul></details>
+<details><summary>glm-5.3-flash <small>F1 0.89</small></summary><ul><li><b>T1</b> 2.0 s: missed <q>in US-Bundesstaat</q>, <q>koop-Rollenspiel</q></li><li><b>T2</b> 27.4 s: all correct</li><li><b>T3</b> 0.5 s: all correct</li><li><b>T4</b> 13.1 s: false alarm: <q>recht, dass</q> → <q>Recht, dass</q>; false alarm: <q>in den Vormittag</q> → <q>auf den Vormittag</q></li><li><b>T5</b> 7.7 s: wrong fix: <q>das</q> → <q>dass</q></li></ul></details>
+<details><summary>qwen3.6-35b-a3b <small>F1 0.88</small></summary><ul><li><b>T1</b> 0.8 s: missed <q>in US-Bundesstaat</q>, <q>koop-Rollenspiel</q></li><li><b>T2</b> 4.2 s: all correct</li><li><b>T3</b> 1.7 s: all correct</li><li><b>T4</b> 5.3 s: wrong fix: <q>das wir</q> → <q>dass wir</q>; missed <q>anfangen weil</q>, <q>gut, den dann</q></li><li><b>T5</b> 3.4 s: all correct</li></ul></details>
+<details><summary>qwen3.8-27b <small>F1 0.88</small></summary><ul><li><b>T1</b> 1.8 s: missed <q>vom Nordlicht Studios</q>, <q>koop-Rollenspiel</q></li><li><b>T2</b> 15.6 s: wrong fix: <q>go</q> → <q>went</q>; missed <q>However I</q></li><li><b>T3</b> 0.5 s: all correct</li><li><b>T4</b> 11.6 s: all correct</li><li><b>T5</b> 8.8 s: missed <q>vorallem</q></li></ul></details>
+<details><summary>deepseek-v4-flash-0731 <small>F1 0.78</small></summary><ul><li><b>T1</b> 3.0 s: wrong fix: <q>koop-Rollenspiel</q> → <q>Kooperations-Rollenspiel</q>; missed <q>in US-Bundesstaat</q>, <q>vom Nordlicht Studios</q></li><li><b>T2</b> 31.2 s: all correct</li><li><b>T3</b> 3.1 s: all correct</li><li><b>T4</b> 75.9 s: all correct</li><li><b>T5</b>: <span class="bad">timeout</span>, Proofreading timed out after 120 s. The model was still thinking (about 14,241 tokens) and had not started the answer. A lower thinking level in Settings makes it faster.</li></ul></details>
+<details><summary>qwen3-30b-a3b-instruct-2507 <small>F1 0.73</small></summary><ul><li><b>T1</b> 1.9 s: wrong fix: <q>in US-Bundesstaat Texas</q> → <q>in Texas, einem US-Bundesstaat</q>; missed <q>vom Nordlicht Studios</q>, <q>koop-Rollenspiel</q></li><li><b>T2</b> 3.1 s: missed <q>However I</q></li><li><b>T3</b> 0.5 s: all correct</li><li><b>T4</b> 2.9 s: missed <q>denke das</q>, <q>anfangen weil</q>, <q>gut, den dann</q>, <q>bringen sie</q></li><li><b>T5</b> 2.1 s: missed <q>Standart</q>, <q>hoffe das sich</q>, <q>Lieferungen wird</q></li></ul></details>
+<details><summary>qwen3-coder-next <small>F1 0.72</small></summary><ul><li><b>T1</b> 0.3 s: missed <q>in US-Bundesstaat</q>, <q>vom Nordlicht Studios</q>, <q>koop-Rollenspiel</q></li><li><b>T2</b> 3.0 s: missed <q>there going</q>, <q>However I</q></li><li><b>T3</b> 0.3 s: all correct</li><li><b>T4</b> 3.5 s: wrong fix: <q>das wir</q> → <q>dass wir</q>; wrong fix: <q>weil sonst</q> → <q>weil, sonst</q>; wrong fix: <q>den dann</q> → <q>dann</q></li><li><b>T5</b> 2.8 s: missed <q>hoffe das sich</q>, <q>Lieferungen wird</q></li></ul></details>
+<details><summary>qwen3-omni-30b-a3b-instruct <small>F1 0.48</small></summary><ul><li><b>T1</b> 0.2 s: missed <q>in US-Bundesstaat</q>, <q>vom Nordlicht Studios</q>, <q>koop-Rollenspiel</q></li><li><b>T2</b> 5.1 s: wrong fix: <q>there</q> → <q>they</q>; missed <q>monday</q>, <q>a apple</q></li><li><b>T3</b> 0.3 s: all correct</li><li><b>T4</b> 14.8 s: false alarm: <q>vielen</q> → <q>Vielen</q>; wrong fix: <q>dem</q> → <q>seit</q>; false alarm: <q>sie</q> → <q>Sie</q>; false alarm: <q>Terminabstimmung</q> → <q>Terminbestimmung</q>; missed <q>denke das</q>, <q>wider zuversichtlicher</q>, <q>anfangen weil</q>, <q>gut, den dann</q>, <q>ein neuen Angebot</q>, <q>bringen sie</q></li><li><b>T5</b> 1.8 s: missed <q>hoffe das sich</q>, <q>vorallem</q>, <q>Lieferungen wird</q>, <q>Rückmeldung, den</q></li></ul></details>
+<details><summary>meta-llama-3.1-8b-instruct <small>F1 0.00</small></summary><ul><li><b>T1</b>: <span class="bad">empty</span>, The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).</li><li><b>T2</b>: <span class="bad">empty</span>, The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).</li><li><b>T3</b>: <span class="bad">empty</span>, The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).</li><li><b>T4</b>: <span class="bad">empty</span>, The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).</li><li><b>T5</b>: <span class="bad">empty</span>, The AI model did not return text content (choices[0].message keys: role, content, finish_reason: stop).</li></ul></details>
+</section>
+<section class="band">
+<h2 id="texts">Test texts and answer keys</h2>
+<p class="note">Each error is <mark>marked</mark>, numbered, and followed by the <ins>accepted fix</ins>; the list under each text gives every accepted fix and how many models found it.</p>
+<article class="text"><h3>T1 news-de <small>de · 153 words · 3 errors</small></h3>
+<p class="subj"><b>Subject:</b> <i>none (body only)</i></p>
+<div class="body">Das nächste Spiel der „Sternwacht“-Reihe entsteht bei Lichtfeld Interactive in Austin <mark title="grammar">in US-Bundesstaat</mark><sup>1</sup><ins>im US-Bundesstaat</ins> Texas. Der Publisher Corvara hat das Studio übernommen und es am Dienstag als neuestes Mitglied seiner Entwicklerfamilie vorgestellt.
+
+Lichtfeld soll sich künftig ausschließlich um die Science-Fiction-Reihe kümmern, heißt es in der Pressemitteilung von Corvara. Einen Kaufpreis nennt das Unternehmen nicht. Auch zur Zahl der Mitarbeiter, die künftig an der Reihe arbeiten sollen, äußerte sich Corvara nicht. Wann erste Bilder des neuen Teils zu sehen sein werden, ist ebenfalls noch offen.
+Erfahrene Köpfe
+
+Lichtfeld Interactive wurde 2021 gegründet und besteht aus ehemaligen Entwicklern <mark title="grammar">vom Nordlicht Studios</mark><sup>2</sup><ins>von Nordlicht Studios</ins>, Brightforge und Tidewater Games. Studioleiterin Mara Lindqvist war zuvor zehn Jahre bei Brightforge, wo sie an „Ashen Coast“ und am Mehrspielermodus von „Iron Harbor“ arbeitete.
+
+Das zwölfköpfige Team arbeitete bisher an einem eigenen Projekt: einem <mark title="spelling">koop-Rollenspiel</mark><sup>3</sup><ins>Koop-Rollenspiel</ins> mit Schwerpunkt auf Erkundung, entwickelt in der Unreal Engine 5. Ob dieses Spiel weiterentwickelt wird, lässt die Mitteilung offen.</div>
+<ol class="keys"><li value="1"><q>in US-Bundesstaat</q> → <q>im US-Bundesstaat</q> <small>grammar · found by 5 of 12</small></li><li value="2"><q>vom Nordlicht Studios</q> → <q>von Nordlicht Studios</q> or <q>von den Nordlicht Studios</q> <small>grammar · found by 5 of 12</small></li><li value="3"><q>koop-Rollenspiel</q> → <q>Koop-Rollenspiel</q> <small>spelling · found by 4 of 12</small></li></ol></article>
+<article class="text"><h3>T2 mixed-en <small>en · 102 words · 10 errors</small></h3>
+<p class="subj"><b>Subject:</b> Quarterly report</p>
+<div class="body">Hi Sam,
+
+I hope you are doing well. I wanted to let you know that <mark title="spelling">teh</mark><sup>1</sup><ins>the</ins> report is ready, and I will send it on <mark title="spelling">monday</mark><sup>2</sup><ins>Monday</ins>. Please tell me if you <mark title="spelling">recieve</mark><sup>3</sup><ins>receive</ins> it without problems.
+
+We should also check <mark title="grammar">the the</mark><sup>4</sup><ins>the</ins> budget before the meeting. I think <mark title="grammar">there going</mark><sup>5</sup><ins>they&#39;re going</ins> to ask about the numbers, and <mark title="grammar">its important</mark><sup>6</sup><ins>it&#39;s important</ins> that we are prepared. The new layout is <mark title="grammar">better then</mark><sup>7</sup><ins>better than</ins> the old one. <mark title="grammar">However I</mark><sup>8</sup><ins>However, I</ins> think we should wait for the final figures. Tom said <mark title="grammar">he go</mark><sup>9</sup><ins>he goes</ins> to the client on Friday, and he will bring <mark title="grammar">a apple</mark><sup>10</sup><ins>an apple</ins> pie for the team.
+
+Best regards,
+Alex</div>
+<ol class="keys"><li value="1"><q>teh</q> → <q>the</q> <small>spelling · found by 12 of 12</small></li><li value="2"><q>monday</q> → <q>Monday</q> <small>spelling · found by 11 of 12</small></li><li value="3"><q>recieve</q> → <q>receive</q> <small>spelling · found by 12 of 12</small></li><li value="4"><q>the the</q> → <q>the</q> <small>grammar · found by 12 of 12</small></li><li value="5"><q>there going</q> → <q>they&#39;re going</q> <small>grammar · found by 10 of 12</small></li><li value="6"><q>its important</q> → <q>it&#39;s important</q> <small>grammar · found by 12 of 12</small></li><li value="7"><q>better then</q> → <q>better than</q> <small>grammar · found by 12 of 12</small></li><li value="8"><q>However I</q> → <q>However, I</q> <small>grammar · found by 8 of 12</small></li><li value="9"><q>he go</q> → <q>he goes</q> or <q>he is going</q> or <q>he&#39;s going</q> or <q>he will go</q> <small>grammar · found by 11 of 12</small></li><li value="10"><q>a apple</q> → <q>an apple</q> <small>grammar · found by 11 of 12</small></li></ol></article>
+<article class="text"><h3>T3 clean-de <small>de · 68 words · no errors</small></h3>
+<p class="subj"><b>Subject:</b> Meeting verschoben</p>
+<div class="body">Hallo Anna,
+
+vielen Dank für deine Nachricht. Ich habe das Meeting mit „Nordwind Consulting“ auf Dienstag verschoben; die Unterlagen findest du unter https://example.org/projekte/q4-planung. Bei Fragen erreichst du mich unter max.mustermann@example.org.
+
+Das Deployment läuft seit gestern stabil, und das Team hat das Backlog im Sprint-Planning priorisiert. Der Call mit Jean-Luc Picard und Dr. Müller-Lüdenscheidt ist für 14:30 Uhr angesetzt. Falls etwas hakt, schreib mir einfach kurz.
+
+Viele Grüße
+Max</div>
+<p class="note">No errors: anything flagged here is a false alarm and counts double. 12 models answered; 0 false alarms in total.</p></article>
+<article class="text"><h3>T4 reply-de <small>de · 148 words · 8 errors</small></h3>
+<p class="subj"><b>Subject:</b> Re: Terminabstimmung Projektstart</p>
+<div class="body">Hallo Herr Schmidt,
+
+vielen Dank für Ihre schnelle Rückmeldung. Ich <mark title="grammar">denke das</mark><sup>1</sup><ins>denke, dass</ins> wir den Termin am Donnerstag halten können. Seit wir die neue Planung haben, sind alle Beteiligten <mark title="spelling">wider zuversichtlicher</mark><sup>2</sup><ins>wieder zuversichtlicher</ins>. Sie haben recht, dass die Unterlagen noch nicht <mark title="spelling">vollstendig</mark><sup>3</sup><ins>vollständig</ins> sind, ich werde sie bis Mittwoch nachreichen.
+
+Wir sind uns einig, dass der Zeitplan eng ist. Wir sollten früh <mark title="grammar">anfangen weil</mark><sup>4</sup><ins>anfangen, weil</ins> sonst die Zeit knapp wird. Ihr Vorschlag, die Besprechung in den Vormittag zu verlegen, finde ich <mark title="spelling">gut, den dann</mark><sup>5</sup><ins>gut, denn dann</ins> haben alle genug Zeit. <mark title="spelling">Seid dem</mark><sup>6</sup><ins>Seit dem</ins> Umzug des Büros ist der Weg für mich deutlich kürzer. Die Kollegen aus dem Vertrieb haben mir mitgeteilt, dass sie <mark title="grammar">ein neuen Angebot</mark><sup>7</sup><ins>ein neues Angebot</ins> erstellt haben, das sie Ihnen morgen zuschicken. Ich habe den Entwurf gestern gelesen und mit dem Team besprochen, es gibt nur noch kleine Änderungen. Bitte <mark title="spelling">bringen sie</mark><sup>8</sup><ins>bringen Sie</ins> die Unterschriften mit, damit wir direkt starten können.
+
+Mit freundlichen Grüßen
+Anna Weber</div>
+<ol class="keys"><li value="1"><q>denke das</q> → <q>denke, dass</q> <small>grammar · found by 8 of 12</small></li><li value="2"><q>wider zuversichtlicher</q> → <q>wieder zuversichtlicher</q> <small>spelling · found by 11 of 12</small></li><li value="3"><q>vollstendig</q> → <q>vollständig</q> <small>spelling · found by 12 of 12</small></li><li value="4"><q>anfangen weil</q> → <q>anfangen, weil</q> <small>grammar · found by 8 of 12</small></li><li value="5"><q>gut, den dann</q> → <q>gut, denn dann</q> <small>spelling · found by 8 of 12</small></li><li value="6"><q>Seid dem</q> → <q>Seit dem</q> <small>spelling · found by 11 of 12</small></li><li value="7"><q>ein neuen Angebot</q> → <q>ein neues Angebot</q> <small>grammar · found by 11 of 12</small></li><li value="8"><q>bringen sie</q> → <q>bringen Sie</q> <small>spelling · found by 10 of 12</small></li></ol></article>
+<article class="text"><h3>T5 long-de <small>de · 402 words · 6 errors</small></h3>
+<p class="subj"><b>Subject:</b> Zwischenbericht zur Umstellung der Bürosoftware</p>
+<div class="body">Sehr geehrte Damen und Herren,
+
+hiermit möchte ich Ihnen den Zwischenstand zur Umstellung unserer Bürosoftware mitteilen. Das Projekt läuft seit drei Monaten und hat in dieser Zeit mehrere wichtige Etappen erreicht. Zunächst wurden alle Arbeitsplätze erfasst und die vorhandene Hardware geprüft. Dabei zeigte sich, dass etwa ein Fünftel der Geräte älter als sechs Jahre ist und für die neue Software ersetzt werden muss. Die Beschaffung der neuen Geräte ist inzwischen angestoßen, die ersten <mark title="grammar">Lieferungen wird</mark><sup>1</sup><ins>Lieferungen werden</ins> für den Beginn des nächsten Monats erwartet.
+
+Parallel dazu hat das Team die bestehenden Dokumente und Vorlagen gesichtet. Besonders aufwendig war die Überführung der Serienbriefe, weil viele von ihnen auf Makros beruhen, die in der neuen Umgebung nicht mehr funktionieren. Wir haben uns entschieden, die wichtigsten Vorlagen von Grund auf neu zu erstellen, anstatt sie mühsam anzupassen. Das spart auf lange Sicht Zeit und verringert die Fehleranfälligkeit. Für die übrigen Vorlagen gilt ein einheitlicher <mark title="spelling">Standart</mark><sup>2</sup><ins>Standard</ins>, der in einem kurzen Leitfaden beschrieben ist.
+
+Die Schulungen für die Mitarbeiterinnen und Mitarbeiter beginnen in der kommenden Woche. Wir bieten drei Termine pro Abteilung an, damit niemand das Tagesgeschäft vernachlässigen muss. Jede Schulung dauert ungefähr zwei Stunden und wird von unserem internen Support begleitet. Ich <mark title="grammar">hoffe das sich</mark><sup>3</sup><ins>hoffe, dass sich</ins> möglichst viele Kolleginnen und Kollegen anmelden, denn die Erfahrung aus anderen Projekten zeigt, dass eine gute Einführung später viele Rückfragen erspart.
+
+Ein weiterer Punkt betrifft die Datensicherung. <mark title="spelling">Seid der</mark><sup>4</sup><ins>Seit der</ins> letzten Besprechung haben wir das Konzept überarbeitet und die Aufbewahrungsfristen mit der Rechtsabteilung abgestimmt. Die Sicherungen werden künftig täglich angelegt und an einem zweiten Standort gespeichert. Die Wiederherstellung wurde bereits zweimal erfolgreich getestet, beide Tests verliefen ohne Probleme. Auch die Zugriffsrechte sind neu geregelt: Jede Abteilung erhält einen eigenen Bereich, auf den nur die berechtigten Personen zugreifen können.
+
+Nicht zuletzt möchte ich auf die Kosten eingehen. Das Budget wurde bisher nicht überschritten, allerdings ist es <mark title="spelling">vorallem</mark><sup>5</sup><ins>vor allem</ins> bei den Geräten knapp kalkuliert. Sollte sich der Preis für die Hardware noch einmal erhöhen, müssten wir einzelne Anschaffungen auf das nächste Quartal verschieben. Ich werde Sie darüber rechtzeitig informieren und gegebenenfalls einen Vorschlag zur Anpassung des Zeitplans vorlegen.
+
+Falls Sie Fragen haben oder Anregungen einbringen möchten, melden Sie sich bitte jederzeit bei mir. Ich freue mich über jede <mark title="spelling">Rückmeldung, den</mark><sup>6</sup><ins>Rückmeldung, denn</ins> nur so können wir sicherstellen, dass die Umstellung zu Ihrer Zufriedenheit gelingt. Der nächste Zwischenbericht folgt Ende des Monats, und zwar mit den ersten Ergebnissen aus den Schulungen und einer aktualisierten Kostenübersicht.
+
+Mit freundlichen Grüßen
+Thomas Lehmann</div>
+<ol class="keys"><li value="1"><q>Lieferungen wird</q> → <q>Lieferungen werden</q> <small>grammar · found by 8 of 11</small></li><li value="2"><q>Standart</q> → <q>Standard</q> <small>spelling · found by 10 of 11</small></li><li value="3"><q>hoffe das sich</q> → <q>hoffe, dass sich</q> <small>grammar · found by 6 of 11</small></li><li value="4"><q>Seid der</q> → <q>Seit der</q> <small>spelling · found by 11 of 11</small></li><li value="5"><q>vorallem</q> → <q>vor allem</q> <small>spelling · found by 9 of 11</small></li><li value="6"><q>Rückmeldung, den</q> → <q>Rückmeldung, denn</q> <small>spelling · found by 10 of 11</small></li></ol></article>
+<h2>How it was scored</h2>
+<p class="note">Each issue is placed in the text with the add-on's own matcher. <b>Found</b>: it overlaps an answer-key error and applying its fix gives the accepted text. <b>Wrong fix</b>: right place, other result. <b>False alarm</b>: no key error there. Recall = found / key errors; precision = found / (found + wrong fixes + false alarms, T3's counted twice); F1 combines both. A failed request counts every error in that text as missed.</p>
+<p class="note">Caveats: one run per text, so single results can be luck; the answer keys were drafted by Claude; T5 has about 400 words, not the planned 600. Scores use the current answer keys: 3 results were rescored after a key was corrected.</p>
+</section>
+<script>
+{
+const P=[{"m":"deepseek-v4.1-flash-1017","f1":1,"s":18.4,"keep":true,"fails":0},{"m":"gemma-4-31b-it","f1":0.981,"s":13.3,"keep":true,"fails":0},{"m":"qwen3.5-397b-a17b","f1":0.963,"s":5.8,"keep":true,"fails":0},{"m":"glm-5.3","f1":0.962,"s":6.3,"keep":true,"fails":0},{"m":"mistral-large-4-1t-a52b","f1":0.943,"s":40.4,"keep":true,"fails":0},{"m":"glm-5.3-flash","f1":0.889,"s":7.7,"keep":true,"fails":0},{"m":"qwen3.6-35b-a3b","f1":0.88,"s":3.4,"keep":true,"fails":0},{"m":"qwen3.8-27b","f1":0.88,"s":8.8,"keep":true,"fails":0},{"m":"deepseek-v4-flash-0731","f1":0.783,"s":31.2,"keep":true,"fails":1},{"m":"qwen3-30b-a3b-instruct-2507","f1":0.727,"s":2.1,"keep":true,"fails":0},{"m":"qwen3-coder-next","f1":0.723,"s":2.8,"keep":true,"fails":0},{"m":"qwen3-omni-30b-a3b-instruct","f1":0.476,"s":1.8,"keep":true,"fails":0},{"m":"meta-llama-3.1-8b-instruct","f1":0,"s":3.3,"keep":false,"fails":5}];
+const s=document.getElementById("chart");
+const draw=()=>{
+  const W=s.clientWidth,H=s.clientHeight,narrow=W<520;
+  const L=narrow?36:48,R=narrow?12:24,T=18,B=40;
+  const xMax=Math.max(130,...P.map(p=>p.s)),xMin=Math.max(0.2,Math.min(...P.map(p=>p.s))*0.7);
+  const lx=v=>L+(Math.log(Math.max(v,xMin))-Math.log(xMin))/(Math.log(xMax)-Math.log(xMin))*(W-L-R);
+  const ly=v=>T+(1-v)*(H-T-B);
+  let g="";
+  for(const v of [0,0.25,0.5,0.75,1]){g+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+ly(v)+'" y2="'+ly(v)+'" stroke="var(--line)"/><text x="'+(L-6)+'" y="'+(ly(v)+4)+'" text-anchor="end" font-size="12" fill="var(--soft)">'+v.toFixed(2)+'</text>';}
+  const ticks=narrow?[1,10,100]:[0.5,1,2,5,10,20,50,100];
+  for(const v of ticks){if(v<xMin||v>xMax)continue;g+='<text x="'+lx(v)+'" y="'+(H-B+18)+'" text-anchor="middle" font-size="12" fill="var(--soft)">'+v+' s</text>';}
+  g+='<line x1="'+lx(120)+'" x2="'+lx(120)+'" y1="'+T+'" y2="'+(H-B)+'" stroke="var(--hot)" stroke-dasharray="4 4"/>';
+  const lim=narrow?"120 s":"120 s limit",lw=lim.length*6.7;
+  g+='<text x="'+(lx(120)-4)+'" y="'+(H-B-6)+'" text-anchor="end" font-size="12" fill="var(--hot)">'+lim+'</text>';
+  g+='<text x="'+L+'" y="'+(H-6)+'" font-size="12" fill="var(--soft)">median seconds per text →</text>';
+  // Labels: try right, left, above, below, then nudged rows; skip spots that hit a dot or another label.
+  const dots=P.map(p=>({x:lx(p.s),y:ly(p.f1)}));
+  const boxes=dots.map(d=>({x0:d.x-7,x1:d.x+7,y0:d.y-7,y1:d.y+7}));
+  boxes.push({x0:lx(120)-4-lw,x1:lx(120),y0:H-B-18,y1:H-B});
+  const hit=(b)=>b.x0<L||b.x1>W-R||b.y0<T-4||b.y1>H-B+2||boxes.some(o=>b.x0<o.x1&&b.x1>o.x0&&b.y0<o.y1&&b.y1>o.y0);
+  for(const [i,p] of P.entries()){
+    const {x,y}=dots[i],c=p.keep?"var(--ink)":"var(--hot)";
+    g+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+c+'" stroke="var(--card)" stroke-width="2"/>';
+  }
+  const order=[...P.keys()].sort((a,b)=>P[b].f1-P[a].f1||P[a].s-P[b].s);
+  const rank=new Map(order.map((i,n)=>[i,n+1]));
+  const key=document.getElementById("chartkey");
+  key.hidden=!narrow;
+  key.innerHTML=narrow?order.map(i=>'<li>'+P[i].m.replace(/[&<>]/g,"")+' <small>F1 '+P[i].f1.toFixed(2)+', '+P[i].s+' s</small></li>').join(""):"";
+  for(const i of order){
+    const p=P[i],{x,y}=dots[i],c=p.keep?"var(--ink)":"var(--hot)";
+    const name=narrow?String(rank.get(i)):p.m;
+    const w=name.length*6.7,h=13;
+    const spots=[];
+    for(const dy of [0,-14,14,-28,28]){
+      spots.push({tx:x+10,ty:y+4+dy,a:"start",b:{x0:x+9,x1:x+10+w,y0:y-6+dy,y1:y+6+dy}});
+      spots.push({tx:x-10,ty:y+4+dy,a:"end",b:{x0:x-10-w,x1:x-9,y0:y-6+dy,y1:y+6+dy}});
+      if(dy===0){
+        spots.push({tx:x,ty:y-11,a:"middle",b:{x0:x-w/2,x1:x+w/2,y0:y-21,y1:y-8}});
+        spots.push({tx:x,ty:y+21,a:"middle",b:{x0:x-w/2,x1:x+w/2,y0:y+9,y1:y+23}});
+      }
+    }
+    const own=boxes[i];boxes[i]={x0:0,x1:0,y0:-99,y1:-99};
+    const spot=spots.find(sp=>!hit(sp.b))||spots[0];
+    boxes[i]=own;boxes.push(spot.b);
+    if(spot.ty!==y+4&&spot.a!=="middle")g+='<line x1="'+x+'" y1="'+y+'" x2="'+(spot.a==="start"?spot.b.x0:spot.b.x1)+'" y2="'+(spot.ty-4)+'" stroke="'+c+'" stroke-width="0.8" opacity="0.6"/>';
+    g+='<text x="'+spot.tx+'" y="'+spot.ty+'" text-anchor="'+spot.a+'" font-size="12" fill="'+c+'">'+name.replace(/[&<>]/g,"")+'</text>';
+  }
+  s.innerHTML=g;
+};
+const ro=new ResizeObserver(draw);ro.observe(s);
+}
+</script>
+</body></html>

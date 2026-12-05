@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Proofreader Settings</title>
+  <link rel="stylesheet" href="options.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <img src="../icons/icon.svg" alt="" class="logo" width="40" height="40" />
+      <div>
+        <h1>AI Proofreader Settings</h1>
+        <p class="subtitle">
+          Configure your OpenAI-compatible AI provider, proofreading rules, and privacy guardrails.
+          Settings and API keys are stored strictly in local storage on this machine.
+        </p>
+      </div>
+    </header>
+
+    <form id="settings-form" novalidate>
+      <!-- Provider Configuration -->
+      <section class="card">
+        <div class="card-header">
+          <h2>Model Provider</h2>
+          <span id="endpoint-badge" class="badge badge-neutral">External API</span>
+        </div>
+
+        <div class="field">
+          <label>Quick-Fill Presets</label>
+          <div id="preset-buttons" class="preset-row" role="group" aria-label="Provider presets"></div>
+          <p id="preset-hint" class="help-text"></p>
+        </div>
+
+        <div class="field">
+          <label for="apiBaseUrl">API Base URL</label>
+          <input
+            type="url"
+            id="apiBaseUrl"
+            name="apiBaseUrl"
+            placeholder="https://api.openai.com/v1"
+            autocomplete="off"
+            required
+          />
+          <p class="help-text">OpenAI-compatible base URL (e.g. <code>https://api.openai.com/v1</code> or <code>http://localhost:11434/v1</code>).</p>
+        </div>
+
+        <div class="field">
+          <label for="apiKey">API Key <span class="muted">(optional for local servers)</span></label>
+          <div class="input-group">
+            <input
+              type="password"
+              id="apiKey"
+              name="apiKey"
+              placeholder="sk-... (leave empty for Ollama / LM Studio)"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="toggle-api-key" class="btn btn-secondary">Show</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="model">Model Name</label>
+          <div class="input-group">
+            <input
+              type="text"
+              id="model"
+              name="model"
+              list="fetched-models-list"
+              placeholder="gpt-4o-mini or llama3.2"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <datalist id="fetched-models-list"></datalist>
+            <button type="button" id="fetch-models-btn" class="btn btn-secondary">Fetch Models</button>
+          </div>
+          <div id="fetched-models-picker-wrap" class="picker-wrap hidden">
+            <select id="fetched-models-select" aria-label="Choose a fetched model"></select>
+          </div>
+          <p id="models-status" class="status-line" aria-live="polite"></p>
+        </div>
+
+        <div class="field">
+          <label for="thinkingLevel">Thinking</label>
+          <select id="thinkingLevel" name="thinkingLevel"></select>
+          <p id="thinking-help" class="help-text"></p>
+        </div>
+
+        <div class="action-inline">
+          <button type="button" id="test-connection-btn" class="btn btn-secondary">Test Connection</button>
+          <span id="test-connection-status" class="status-line" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <!-- Proofreading Rules & Language -->
+      <section class="card">
+        <h2>Proofreading Rules &amp; Language</h2>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="includeStyleSuggestions" name="includeStyleSuggestions" />
+          <span>
+            <strong>Include style &amp; clarity suggestions</strong>
+            <span class="help-text block">When disabled, only objective spelling and grammar errors are highlighted.</span>
+          </span>
+        </label>
+
+        <div class="field">
+          <label for="highlightStyle">Highlight Style</label>
+          <select id="highlightStyle" name="highlightStyle">
+            <option value="background">Text marker colors</option>
+            <option value="underline">Wavy underlines</option>
+          </select>
+          <p class="help-text">Marker colors: pink = spelling, yellow = grammar, green = style. Wavy underlines look like Thunderbird's built-in spell checker and can get mixed up with it.</p>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="emailLanguageSelect">Email Language</label>
+            <select id="emailLanguageSelect">
+              <option value="auto">Auto-detect (supports multilingual emails)</option>
+              <option value="English (US)">English (US)</option>
+              <option value="English (UK)">English (UK)</option>
+              <option value="German">German</option>
+              <option value="German (formal Sie)">German (formal Sie)</option>
+              <option value="French">French</option>
+              <option value="Spanish">Spanish</option>
+              <option value="__custom__">Custom...</option>
+            </select>
+            <input
+              type="text"
+              id="emailLanguageCustom"
+              class="mt-6 hidden"
+              placeholder="e.g. Swiss German, Brazilian Portuguese"
+            />
+          </div>
+
+          <div class="field">
+            <label for="explanationLanguageSelect">Explanation Language</label>
+            <select id="explanationLanguageSelect">
+              <option value="match_email">Match email language</option>
+              <option value="ui">Thunderbird UI language</option>
+              <option value="English">English</option>
+              <option value="German">German</option>
+              <option value="French">French</option>
+              <option value="Spanish">Spanish</option>
+              <option value="__custom__">Custom...</option>
+            </select>
+            <input
+              type="text"
+              id="explanationLanguageCustom"
+              class="mt-6 hidden"
+              placeholder="e.g. Japanese, Italian"
+            />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="customInstructions">Custom Instructions <span class="muted">(optional)</span></label>
+          <textarea
+            id="customInstructions"
+            name="customInstructions"
+            rows="3"
+            placeholder="Example: Preserve software/Kubernetes terminology and product names. Do not flag informal greetings."
+          ></textarea>
+        </div>
+
+        <div class="field">
+          <div class="field-header">
+            <label for="new-ignore-term">Personal Ignore List</label>
+            <button type="button" id="clear-ignore-list-btn" class="btn btn-ghost btn-sm hidden">Clear ignore list</button>
+          </div>
+          <div class="input-group">
+            <input
+              type="text"
+              id="new-ignore-term"
+              placeholder="Add a word or phrase to always ignore..."
+              autocomplete="off"
+            />
+            <button type="button" id="add-ignore-term-btn" class="btn btn-secondary">Add</button>
+          </div>
+          <div id="ignore-list-chips" class="chip-list" aria-live="polite"></div>
+          <p class="help-text">Words marked with <strong>Always ignore</strong> in the compose popover also appear here.</p>
+        </div>
+      </section>
+
+      <!-- Workflow & Privacy -->
+      <section class="card">
+        <h2>Workflow &amp; Privacy Guardrails</h2>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="confirmExternalApi" name="confirmExternalApi" />
+          <span>
+            <strong>Confirm before sending text to non-localhost API endpoints</strong>
+            <span class="help-text block">Shows an inline confirmation bar with host and word count before sending to cloud/remote servers. Local servers (localhost / 127.0.0.1) are never interrupted.</span>
+          </span>
+        </label>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="warnEncryptedExternal" name="warnEncryptedExternal" />
+          <span>
+            <strong>Warn on OpenPGP / S/MIME encrypted drafts</strong>
+            <span class="help-text block">Displays an extra warning when proofreading a draft marked for encryption via a non-localhost API.</span>
+          </span>
+        </label>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="warnUnresolvedOnSend" name="warnUnresolvedOnSend" />
+          <span>
+            <strong>Warn before sending if unresolved highlights remain</strong>
+            <span class="help-text block">When disabled, clicking Send silently clears highlights and sends immediately.</span>
+          </span>
+        </label>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="autoProofreadBeforeSend" name="autoProofreadBeforeSend" />
+          <span>
+            <strong>Proofread automatically before Send</strong>
+            <span class="help-text block">Runs proofreading when you click Send. Sends immediately if 0 issues are found, or pauses with highlights if issues are detected.</span>
+          </span>
+        </label>
+      </section>
+
+      <!-- Advanced Settings -->
+      <details id="advanced-card" class="card advanced-card">
+        <summary>Advanced Settings</summary>
+        <div class="advanced-body">
+          <div class="grid-3">
+            <div class="field">
+              <label for="timeoutSeconds">Timeout (seconds)</label>
+              <input type="number" id="timeoutSeconds" name="timeoutSeconds" min="5" max="300" step="1" placeholder="120" />
+              <p class="help-text">Leave empty for default (120 s). Covers all automatic retries of one request.</p>
+              <p id="timeoutSeconds-error" class="error-text hidden"></p>
+            </div>
+            <div class="field">
+              <label for="temperature">Temperature</label>
+              <input type="number" id="temperature" name="temperature" min="0" max="1.5" step="0.05" placeholder="Model default" />
+              <p class="help-text">Leave empty for model default (recommended for reasoning / GPT-5 models).</p>
+              <p id="temperature-error" class="error-text hidden"></p>
+            </div>
+            <div class="field">
+              <label for="maxCharWarningThreshold">Length warning (chars)</label>
+              <input type="number" id="maxCharWarningThreshold" name="maxCharWarningThreshold" min="500" max="200000" step="500" placeholder="12000" />
+              <p class="help-text">Leave empty for default (12,000).</p>
+              <p id="maxCharWarningThreshold-error" class="error-text hidden"></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="extraHeadersJson">Extra HTTP Headers (JSON object)</label>
+            <textarea
+              id="extraHeadersJson"
+              name="extraHeadersJson"
+              rows="3"
+              spellcheck="false"
+              placeholder='{"HTTP-Referer": "https://example.com", "X-Title": "AI Proofreader"}'
+            ></textarea>
+            <p id="extra-headers-error" class="error-text hidden"></p>
+          </div>
+        </div>
+      </details>
+
+      <!-- Statistics -->
+      <section class="card">
+        <h2>Statistics</h2>
+        <p class="help-text">
+          Per model and thinking level: how many checks ran or failed, how long they took, what was suggested,
+          and how many suggestions you applied or ignored. Numbers only, never email text. Stored on this computer.
+        </p>
+        <div class="stats-scroll">
+          <table id="stats-table" class="stats-table">
+            <thead>
+              <tr>
+                <th scope="col">Model</th>
+                <th scope="col" class="num">Checks</th>
+                <th scope="col" class="num">Failed</th>
+                <th scope="col" class="num" title="Median duration of successful checks">Median</th>
+                <th scope="col" class="num" title="9 of 10 successful checks were at least this fast">Slowest 10%</th>
+                <th scope="col" class="num" title="Spelling / grammar / style suggestions">Suggestions</th>
+                <th scope="col" class="num" title="Suggestions you applied / ignored">Applied&nbsp;/ ignored</th>
+                <th scope="col" class="num" title="Applied / (applied + ignored)">Accepted</th>
+              </tr>
+            </thead>
+            <tbody id="stats-body"></tbody>
+          </table>
+        </div>
+        <p id="stats-empty" class="help-text hidden">No checks recorded yet.</p>
+        <div class="action-inline">
+          <button type="button" id="export-stats-btn" class="btn btn-secondary">Export JSON</button>
+          <button type="button" id="reset-stats-btn" class="btn btn-ghost">Reset statistics</button>
+          <span id="stats-status" class="status-line" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <!-- Diagnostics -->
+      <section class="card">
+        <h2>Diagnostics</h2>
+        <p class="help-text">
+          The add-on keeps a log of the last 20 requests: timings, server answers, errors, and why suggestions were
+          dropped. It never contains your API key or passwords. Copy it and paste it into an AI assistant to find out
+          why a check failed.
+        </p>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="debugLogIncludeContent" name="debugLogIncludeContent" />
+          <span>
+            <strong>Include email text and model output in the debug log</strong>
+            <span class="help-text block">Needed to diagnose wrong or missing suggestions. Kept only until Thunderbird closes. Turn on for test emails only, since the copied log then contains the text you proofread.</span>
+          </span>
+        </label>
+
+        <div class="action-inline">
+          <button type="button" id="copy-debug-log-btn" class="btn btn-secondary">Copy debug log</button>
+          <button type="button" id="clear-debug-log-btn" class="btn btn-ghost">Clear debug log</button>
+          <span id="debug-log-status" class="status-line" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <!-- Save Footer -->
+      <footer class="sticky-footer">
+        <div class="footer-left">
+          <button type="submit" id="save-btn" class="btn btn-primary">Save Settings</button>
+          <button type="button" id="reset-btn" class="btn btn-ghost">Reset to Defaults</button>
+          <button type="button" id="reset-cancel-btn" class="btn btn-ghost hidden">Cancel</button>
+        </div>
+        <span id="save-status" class="status-line" aria-live="polite"></span>
+      </footer>
+    </form>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

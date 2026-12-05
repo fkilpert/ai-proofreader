@@ -1,0 +1,60 @@
+{
+  "manifest_version": 3,
+  "name": "AI Proofreader",
+  "version": "0.5.0",
+  "description": "Proofread emails with an OpenAI-compatible AI model, highlighting spelling, grammar, and optional style errors inline.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "ai-proofreader@fkilpert.github.io",
+      "strict_min_version": "140.0"
+    }
+  },
+  "icons": {
+    "48": "icons/icon.svg",
+    "96": "icons/icon.svg"
+  },
+  "permissions": [
+    "compose",
+    "compose.send",
+    "scripting",
+    "clipboardWrite",
+    "storage",
+    "menus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "scripts": [
+      "background/background.js"
+    ],
+    "type": "module"
+  },
+  "compose_action": {
+    "default_title": "Proofread with AI",
+    "default_label": "Proofread",
+    "default_area": "maintoolbar",
+    "default_icon": {
+      "16": "icons/icon.svg",
+      "32": "icons/icon.svg"
+    }
+  },
+  "commands": {
+    "proofread-email": {
+      "suggested_key": {
+        "default": "Ctrl+Alt+P"
+      },
+      "description": "Proofread the current email or selected text"
+    },
+    "next-suggestion": {
+      "suggested_key": {
+        "default": "Ctrl+Alt+N"
+      },
+      "description": "Jump to the next proofreading suggestion"
+    }
+  },
+  "options_ui": {
+    "page": "options/options.html",
+    "open_in_tab": true
+  }
+}
