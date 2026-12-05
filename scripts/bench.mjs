@@ -3,11 +3,11 @@
  * Benchmark runner: sends the corpus texts to the models with the add-on's own request
  * code (extension/lib/llm.js) and scores the answers against the answer keys.
  *
- *   node scripts/bench.mjs [--models a,b] [--texts T1,T2] [--thinking recommended]
+ *   node scripts/bench.mjs [--provider saia] [--models a,b] [--texts T1,T2] [--thinking recommended]
  *                          [--runs 1] [--parallel 2] [--timeout 120] [--out bench/runs/<date>/round0]
  *
- * Reads SAIA_API_BASE and SAIA_API_KEY from `.env` (never printed, never written to the
- * output). One JSON line per request goes to `<out>.jsonl`.
+ * Reads `<PREFIX>_API_BASE` and `<PREFIX>_API_KEY` for the provider from `.env` (never printed,
+ * never written to the output). One JSON line per request goes to `<out>.jsonl`.
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, mkdirSync, appendFileSync, writeFileSync } from "node:fs";
@@ -29,6 +29,13 @@ if (!process.env.NODE_USE_ENV_PROXY && (process.env.HTTPS_PROXY || process.env.h
 }
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+const KICONNECT_MODELS = ["mistralai-mistral-small-4-119b-2603", "openai-gpt-oss-120b", "qwen-qwen3-8-27b"];
+/** Providers: the `.env` prefix and the models run when `--models` is not given. */
+const PROVIDERS = {
+  saia: { env: "SAIA", models: Object.keys(MODEL_TABLE), out: "round0" },
+  kiconnect: { env: "KICONNECT", models: KICONNECT_MODELS, out: "round0-kiconnect" },
+};
 
 function parseArgs(argv) {
   const out = {};
@@ -73,22 +80,29 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function main() {
   const args = parseArgs(process.argv.slice(2));
-  const env = loadEnv(resolve(root, ".env"));
-  if (!env.SAIA_API_KEY || !env.SAIA_API_BASE) {
-    console.error("`.env` needs SAIA_API_BASE and SAIA_API_KEY.");
+  const providerId = typeof args.provider === "string" ? args.provider.toLowerCase() : "saia";
+  const provider = PROVIDERS[providerId];
+  if (!provider) {
+    console.error(`unknown provider "${providerId}"; known: ${Object.keys(PROVIDERS).join(", ")}`);
     process.exit(2);
   }
-  const apiKey = env.SAIA_API_KEY;
+  const env = loadEnv(resolve(root, ".env"));
+  const apiBase = env[`${provider.env}_API_BASE`];
+  const apiKey = env[`${provider.env}_API_KEY`];
+  if (!apiKey || !apiBase) {
+    console.error(`\`.env\` needs ${provider.env}_API_BASE and ${provider.env}_API_KEY.`);
+    process.exit(2);
+  }
   const redact = (s) => (typeof s === "string" ? s.split(apiKey).join("***") : s);
 
-  const models = typeof args.models === "string" ? args.models.split(",") : Object.keys(MODEL_TABLE);
+  const models = typeof args.models === "string" ? args.models.split(",") : provider.models;
   const texts = await loadCorpus(typeof args.texts === "string" ? args.texts.split(",") : null);
   const levels = typeof args.thinking === "string" ? args.thinking.split(",") : ["recommended"];
   const runs = Number(args.runs) || 1;
   const parallel = Math.max(1, Number(args.parallel) || 2);
   const timeoutSeconds = Number(args.timeout) || 120;
   const date = new Date().toISOString().slice(0, 10);
-  const outBase = resolve(root, typeof args.out === "string" ? args.out : `bench/runs/${date}/round0`);
+  const outBase = resolve(root, typeof args.out === "string" ? args.out : `bench/runs/${date}/${provider.out}`);
   mkdirSync(dirname(outBase), { recursive: true });
   const jsonl = `${outBase}.jsonl`;
   // --resume keeps the requests already in the file and runs only the rest.
@@ -97,7 +111,7 @@ async function main() {
     try {
       for (const line of readFileSync(jsonl, "utf8").split("\n").filter(Boolean)) {
         const r = JSON.parse(line);
-        done.add(`${r.model}|${r.thinking}|${r.text}|${r.run}`);
+        done.add(`${r.provider ?? "saia"}|${r.model}|${r.thinking}|${r.text}|${r.run}`);
       }
     } catch {
       // no earlier file
@@ -107,21 +121,21 @@ async function main() {
   }
 
   if (done.size) console.log(`resuming: ${done.size} requests already done`);
-  console.log(`models ${models.length}, texts ${texts.length}, levels ${levels.join("/")}, runs ${runs}, parallel ${parallel}, timeout ${timeoutSeconds}s`);
+  console.log(`provider ${providerId}, models ${models.length}, texts ${texts.length}, levels ${levels.join("/")}, runs ${runs}, parallel ${parallel}, timeout ${timeoutSeconds}s`);
 
   const records = [];
   const storageArea = memoryStorage();
 
   async function runOne(model, level, text, run) {
     const settings = sanitizeSettings({
-      apiBaseUrl: env.SAIA_API_BASE,
+      apiBaseUrl: apiBase,
       apiKey,
       model,
       thinkingLevel: level,
       timeoutSeconds,
     });
     const resolved = resolveThinking(model, level);
-    const record = { model, thinking: level, text: text.id, run, requested: resolved.send };
+    const record = { provider: providerId, model, thinking: level, text: text.id, run, requested: resolved.send };
     for (let attempt = 1; attempt <= 4; attempt++) {
       const trace = {};
       const startedAt = Date.now();
@@ -170,7 +184,7 @@ async function main() {
   for (const model of models) {
     const jobs = [];
     for (const level of levels) for (const text of texts) for (let run = 1; run <= runs; run++) {
-      if (!done.has(`${model}|${level}|${text.id}|${run}`)) jobs.push({ level, text, run });
+      if (!done.has(`${providerId}|${model}|${level}|${text.id}|${run}`)) jobs.push({ level, text, run });
     }
     let next = 0;
     const worker = async () => {

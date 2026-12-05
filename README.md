@@ -64,11 +64,11 @@ Proofread emails directly inside Mozilla Thunderbird (**140+ ESR**) using any Op
   never contains the API key. Email text and model answers are only logged if you turn that
   on, and then only until Thunderbird closes.
 
-### Which model? (GWDG SAIA benchmark, December 2026)
+### Which model? (GWDG SAIA and KI-Connect benchmark, December 2026)
 
 The add-on does not rate models; pick any model your provider offers. The benchmark below
-was run against the models of GWDG's SAIA service (OpenAI-compatible); other providers were
-not tested. For the GWDG SAIA models, a benchmark of five test e-mails (German and English, 27 errors in total, one text
+was run against the models of GWDG's SAIA service and of KI-Connect (both OpenAI-compatible);
+other providers were not tested. For the GWDG SAIA models, a benchmark of five test e-mails (German and English, 27 errors in total, one text
 without errors) gave these results with the default prompt and the lowest thinking level:
 
 | Model | Thinking | Errors found | False alarms | Median time per e-mail |
@@ -81,7 +81,12 @@ without errors) gave these results with the default prompt and the lowest thinki
 These four were the most accurate within a reasonable time. Other models were less
 accurate, much slower (mistral-large-4-1t-a52b: median 40 s) or returned empty answers
 (meta-llama-3.1-8b-instruct). Several older models are being retired by GWDG and refuse
-access. The full report is in [`bench/runs/2026-12-05/round0.html`](bench/runs/2026-12-05/round0.html).
+access.
+
+KI-Connect's three chat models scored lower, each with 2 false alarms: qwen-qwen3-8-27b
+found 20 of 27 errors (thinking off, median 11 s), openai-gpt-oss-120b 18 of 27 (low, 8 s;
+both its false alarms were in the error-free text) and mistralai-mistral-small-4-119b-2603
+11 of 27 (off, 2 s). The full report is in [`bench/runs/2026-12-05/round0.html`](bench/runs/2026-12-05/round0.html).
 
 Keep the thinking level at **Recommended**: more thinking made requests much slower without
 finding more spelling or grammar errors.
@@ -114,10 +119,12 @@ npm test
 ### Benchmark
 Sends the test texts in `bench/corpus/` to models through the add-on's own request code and
 scores the answers against the answer keys. It needs a `.env` file (never committed) with
-`SAIA_API_BASE` and `SAIA_API_KEY`.
+`SAIA_API_BASE` and `SAIA_API_KEY` (GWDG SAIA, the default provider) and, for
+`--provider kiconnect`, `KICONNECT_API_BASE` and `KICONNECT_API_KEY`.
 ```bash
 npm run bench -- --models glm-5.3,gemma-4-31b-it --texts T1,T2   # default: every model, every text
-node scripts/bench-report.mjs bench/runs/<date>/round0.jsonl     # HTML report
+npm run bench -- --provider kiconnect                            # writes round0-kiconnect.jsonl
+node scripts/bench-report.mjs bench/runs/<date>/round0.jsonl bench/runs/<date>/round0-kiconnect.jsonl   # HTML report
 ```
 Options: `--thinking <level,...>`, `--runs N`, `--parallel N` (default 2), `--timeout <s>`
 (default 120), `--out <path>` and `--resume` (skip requests already in the output file).

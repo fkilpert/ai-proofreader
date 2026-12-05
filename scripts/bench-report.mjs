@@ -2,7 +2,10 @@
 /**
  * Turn a benchmark run (`<out>.jsonl` from scripts/bench.mjs) into an HTML report.
  *
- *   node scripts/bench-report.mjs bench/runs/2026-12-05/round0.jsonl [out.html]
+ *   node scripts/bench-report.mjs bench/runs/2026-12-05/round0.jsonl [more.jsonl ...] [out.html]
+ *
+ * Several run files (e.g. one per provider) go into one report; the first names the
+ * output file and its notes.
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -12,9 +15,12 @@ import { locateKey, rescore, scoreAnswer, summarize } from "../bench/lib/score.m
 import { describeThinking, resolveThinking } from "../extension/lib/models.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const [inPath, outArg] = process.argv.slice(2);
+const cliArgs = process.argv.slice(2);
+const inPaths = cliArgs.filter((a) => a.endsWith(".jsonl"));
+const outArg = cliArgs.find((a) => a.endsWith(".html"));
+const inPath = inPaths[0];
 if (!inPath) {
-  console.error("usage: bench-report.mjs <run.jsonl> [out.html]");
+  console.error("usage: bench-report.mjs <run.jsonl> [more.jsonl ...] [out.html]");
   process.exit(2);
 }
 const outPath = outArg || inPath.replace(/\.jsonl$/, ".html");
@@ -26,7 +32,18 @@ try {
   // none
 }
 
-const records = readFileSync(inPath, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const records = inPaths.flatMap((p) => readFileSync(p, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)));
+// Runs from before the --provider option are GWDG SAIA runs.
+for (const r of records) r.provider ??= "saia";
+const PROVIDER_LABELS = { saia: "GWDG SAIA", kiconnect: "KI-Connect" };
+const providers = [...new Set(records.map((r) => r.provider))];
+const providerLabel = (id) => PROVIDER_LABELS[id] || id;
+const multiProvider = providers.length > 1;
+const providerList = providers.map(providerLabel).join(" and ");
+// A model id offered by more than one provider is shown with its provider.
+const providersOf = new Map();
+for (const r of records) providersOf.set(r.model, new Set([...(providersOf.get(r.model) || []), r.provider]));
+const shownName = (provider, model) => (providersOf.get(model).size > 1 ? `${model} · ${providerLabel(provider)}` : model);
 const corpusDir = resolve(root, "bench/corpus");
 const texts = [];
 for (const f of readdirSync(corpusDir).filter((x) => x.endsWith(".mjs")).sort()) {
@@ -53,13 +70,13 @@ const median = (xs) => {
 
 const byModel = new Map();
 for (const r of records) {
-  const k = `${r.model}|${r.thinking}`;
+  const k = `${r.provider}|${r.model}|${r.thinking}`;
   if (!byModel.has(k)) byModel.set(k, []);
   byModel.get(k).push(r);
 }
 
 const rows = [...byModel.values()].map((rs) => {
-  const { model, thinking } = rs[0];
+  const { provider, model, thinking } = rs[0];
   const s = summarize(rs.map((r) => ({ text: textById[r.text], score: r.score })));
   const secs = rs.map((r) => r.seconds);
   const okSecs = rs.filter((r) => r.ok).map((r) => r.seconds);
@@ -72,7 +89,7 @@ const rows = [...byModel.values()].map((rs) => {
   const verdict = noAccess ? "noaccess" : fails.length === rs.length ? "drop" : s.f1 < 0.2 ? "drop" : "keep";
   const why = noAccess ? "HTTP 403: the key has no access" : fails.length === rs.length ? "every request failed" : s.f1 < 0.2 ? "F1 below 0.2" : "";
   return {
-    model, thinking, level, rejected, s, fails, perText,
+    provider, model, name: shownName(provider, model), thinking, level, rejected, s, fails, perText,
     t3False: t3?.ok ? t3.score.falseAlarm : null,
     med: median(okSecs.length ? okSecs : secs),
     max: Math.max(...secs),
@@ -82,7 +99,7 @@ const rows = [...byModel.values()].map((rs) => {
   };
 }).sort((a, b) => b.s.f1 - a.s.f1 || a.med - b.med);
 
-const rowsByModel = new Map(rows.map((r) => [r.model, r]));
+const rowsByKey = new Map(rows.map((r) => [`${r.provider}|${r.model}`, r]));
 const kept = rows.filter((r) => r.verdict === "keep");
 const tested = rows.filter((r) => r.verdict !== "noaccess");
 const noAccess = rows.filter((r) => r.verdict === "noaccess");
@@ -95,10 +112,11 @@ const f2 = (x) => x.toFixed(2);
 const sec = (x) => (x >= 100 ? x.toFixed(0) : x.toFixed(1));
 
 const headline = fastestGood && fastestGood !== best
-  ? `${best.model} scores best; ${fastestGood.model} comes close in ${sec(fastestGood.med)} s`
-  : `${best.model} scores best, at ${sec(best.med)} s per text`;
+  ? `${best.name} scores best; ${fastestGood.name} comes close in ${sec(fastestGood.med)} s`
+  : `${best.name} scores best, at ${sec(best.med)} s per text`;
 
-const points = tested.map((r) => ({ m: r.model, f1: +r.s.f1.toFixed(3), s: +r.med.toFixed(1), keep: r.verdict === "keep", fails: r.fails.length }));
+// Dots of the first provider are filled, the others hollow.
+const points = tested.map((r) => ({ m: r.name, f1: +r.s.f1.toFixed(3), s: +r.med.toFixed(1), keep: r.verdict === "keep", fails: r.fails.length, hollow: r.provider !== providers[0] }));
 
 const cell = (r, id) => {
   const x = r.perText[id];
@@ -112,7 +130,7 @@ const cell = (r, id) => {
 };
 
 const tableRows = rows.map((r) => `<tr class="${r.verdict}">
-<td><b>${esc(r.model)}</b>${r.rejected ? `<br><small class="bad">level rejected: ${esc(r.rejected)}</small>` : ""}</td>
+${multiProvider ? `<td>${esc(providerLabel(r.provider))}</td>` : ""}<td><b>${esc(r.model)}</b>${r.rejected ? `<br><small class="bad">level rejected: ${esc(r.rejected)}</small>` : ""}</td>
 <td>${esc(r.level)}</td>
 <td class="n">${f2(r.s.recall)}</td><td class="n">${f2(r.s.precision)}</td><td class="n f1">${f2(r.s.f1)}</td>
 ${texts.map((t) => cell(r, t.id)).join("")}
@@ -131,10 +149,10 @@ const detailFor = (r) => {
     if (missed.length) bits.push(`missed ${missed.join(", ")}`);
     return `<li><b>${esc(x.text)}</b> ${sec(x.seconds)} s: ${bits.length ? bits.join("; ") : "all correct"}</li>`;
   }).join("");
-  return `<details><summary>${esc(r.model)} <small>F1 ${f2(r.s.f1)}</small></summary><ul>${items}</ul></details>`;
+  return `<details><summary>${esc(r.name)} <small>F1 ${f2(r.s.f1)}</small></summary><ul>${items}</ul></details>`;
 };
 
-const answered = (id) => records.filter((r) => r.ok && r.text === id && rowsByModel.get(r.model)?.verdict !== "noaccess");
+const answered = (id) => records.filter((r) => r.ok && r.text === id && rowsByKey.get(`${r.provider}|${r.model}`)?.verdict !== "noaccess");
 const textBlocks = texts.map((t) => {
   const spans = locateKey(t.body, t.key).sort((a, b) => a.start - b.start);
   const rs = answered(t.id);
@@ -211,23 +229,23 @@ sup{color:var(--hot);font-size:11px;margin-left:1px}
 </style></head><body>
 <section class="band">
 <h1>${esc(headline)}</h1>
-<p class="lede">Round 0 screening, ${esc(date)}: every GWDG model once on each of ${texts.length} test emails, current prompt (P0), each model at its lowest thinking level, 120 s limit. ${totalReq} requests through the add-on's own request code.</p>
+<p class="lede">Round 0 screening, ${esc(date)}: every ${esc(providerList)} model once on each of ${texts.length} test emails, current prompt (P0), each model at its lowest thinking level, 120 s limit. ${totalReq} requests through the add-on's own request code.</p>
 <div class="figs">
 <div><b>${kept.length} of ${tested.length}</b><span>tested models pass screening${noAccess.length ? `; ${noAccess.length} more not reachable with this key` : ""}</span></div>
-<div><b>${f2(best.s.f1)}</b><span>best F1 (${esc(best.model)})</span></div>
+<div><b>${f2(best.s.f1)}</b><span>best F1 (${esc(best.name)})</span></div>
 <div><b>${allFails.length - noAccess.length * texts.length}</b><span>failed or timed-out requests among tested models</span></div>
 <div><b>${sec(median(records.filter((r) => r.ok).map((r) => r.seconds)))} s</b><span>median time per answered request</span></div>
 </div>
 <div class="fig"><svg id="chart" role="img" aria-label="F1 against median seconds per model"></svg></div>
 <ol id="chartkey" class="legend" hidden></ol>
-<p class="legend">Each dot is one model; on a phone the numbers match the list above. Up is more accurate (F1), left is faster (median seconds, log scale). Pink dots are dropped. The dashed line is the 120 s limit.</p>
+<p class="legend">Each dot is one model; on a phone the numbers match the list above. Up is more accurate (F1), left is faster (median seconds, log scale). Pink dots are dropped. The dashed line is the 120 s limit.${multiProvider ? ` Filled dots: ${esc(providerLabel(providers[0]))}; hollow dots: ${esc(providers.slice(1).map(providerLabel).join(", "))}.` : ""}</p>
 </section>
 ${notes ? `<section class="band"><h2>Findings</h2>${notes}</section>` : ""}
 <section class="band">
 <h2>Score sheet</h2>
 <p class="note">Per text: errors found / errors in the text; <span class="bad">+n✗</span> marks false alarms. T3 has no errors, so any flag there is a false alarm and counts double in precision. Hover a cell for its time.</p>
 <div class="scroll"><table>
-<thead><tr><th>Model</th><th>Thinking</th><th class="n">Recall</th><th class="n">Precision</th><th class="n">F1</th>${texts.map((t) => `<th class="n">${esc(t.id)}</th>`).join("")}<th class="n">Median s</th><th class="n">Max s</th><th class="n">Failed</th><th>Screening</th></tr></thead>
+<thead><tr>${multiProvider ? "<th>Provider</th>" : ""}<th>Model</th><th>Thinking</th><th class="n">Recall</th><th class="n">Precision</th><th class="n">F1</th>${texts.map((t) => `<th class="n">${esc(t.id)}</th>`).join("")}<th class="n">Median s</th><th class="n">Max s</th><th class="n">Failed</th><th>Screening</th></tr></thead>
 <tbody>${tableRows}</tbody></table></div>
 <h2>What each model got wrong</h2>
 ${tested.map(detailFor).join("\n")}
@@ -265,7 +283,7 @@ const draw=()=>{
   const hit=(b)=>b.x0<L||b.x1>W-R||b.y0<T-4||b.y1>H-B+2||boxes.some(o=>b.x0<o.x1&&b.x1>o.x0&&b.y0<o.y1&&b.y1>o.y0);
   for(const [i,p] of P.entries()){
     const {x,y}=dots[i],c=p.keep?"var(--ink)":"var(--hot)";
-    g+='<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+c+'" stroke="var(--card)" stroke-width="2"/>';
+    g+=p.hollow?'<circle cx="'+x+'" cy="'+y+'" r="5" fill="var(--card)" stroke="'+c+'" stroke-width="2.5"/>':'<circle cx="'+x+'" cy="'+y+'" r="6" fill="'+c+'" stroke="var(--card)" stroke-width="2"/>';
   }
   const order=[...P.keys()].sort((a,b)=>P[b].f1-P[a].f1||P[a].s-P[b].s);
   const rank=new Map(order.map((i,n)=>[i,n+1]));
