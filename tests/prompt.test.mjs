@@ -46,7 +46,15 @@ test("buildProofreadMessages skips subject when selection-only and includes styl
 
   assert.match(msgs[0].content, /style\/clarity improvements/i);
   assert.match(msgs[0].content, /English \(UK\)/);
-  assert.match(msgs[0].content, /UI language: en-GB/);
+  assert.match(msgs[0].content, /`reason` in English \(United Kingdom\) \(en-GB\), whatever the language of the email/);
   assert.doesNotMatch(msgs[1].content, /=== SUBJECT ===/);
   assert.match(msgs[1].content, /ONLY the selected email excerpt/i);
+});
+
+test("the UI language goes into the prompt as a name, with the code as a fallback", async () => {
+  const { languageName } = await import("../extension/lib/prompt.js");
+  assert.equal(languageName("de"), "German (de)");
+  assert.equal(languageName("fr-CA"), "French (Canada) (fr-CA)");
+  assert.equal(languageName(""), "English (en)");
+  assert.equal(languageName("not a code!"), "not a code!");
 });

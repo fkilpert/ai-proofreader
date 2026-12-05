@@ -49,7 +49,9 @@ export const DEFAULT_SETTINGS = Object.freeze({
 
   includeStyleSuggestions: false,
   emailLanguage: "auto",
-  explanationLanguage: "match_email",
+  // Thunderbird's UI language by default: one fixed language. "match_email" let some
+  // models pick a wrong one (French explanations for an English email).
+  explanationLanguage: "ui",
   customInstructions: "",
   personalIgnoreList: [],
   // "underline" (wavy lines, like spell checkers) or "background" (tinted word backgrounds)
@@ -75,14 +77,15 @@ export const DEFAULT_SETTINGS = Object.freeze({
   // Debug log: also keep the prompt and raw model output (session storage only, gone after restart).
   debugLogIncludeContent: false,
 
-  settingsVersion: 3,
+  settingsVersion: 4,
 });
 
 /**
  * Current settings schema version. Version 2 raised the default timeout from 45 to 120 s;
- * version 3 made text marker colors the default highlight style.
+ * version 3 made text marker colors the default highlight style; version 4 made
+ * Thunderbird's UI language the default explanation language.
  */
-export const SETTINGS_VERSION = 3;
+export const SETTINGS_VERSION = 4;
 /** The default timeout before settings version 2. Stored values equal to this are migrated. */
 export const LEGACY_DEFAULT_TIMEOUT_SECONDS = 45;
 

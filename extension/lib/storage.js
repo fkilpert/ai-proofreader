@@ -152,6 +152,12 @@ export function sanitizeSettings(raw = {}) {
   if (storedVersion < 3 && rawObj.highlightStyle === "underline") {
     merged.highlightStyle = DEFAULT_SETTINGS.highlightStyle;
   }
+  // Before version 4 "match_email" was the default and stored by every saved form.
+  // Those move to the new default, Thunderbird's UI language, once; any other choice
+  // is kept.
+  if (storedVersion < 4 && rawObj.explanationLanguage === "match_email") {
+    merged.explanationLanguage = DEFAULT_SETTINGS.explanationLanguage;
+  }
 
   return {
     providerPreset: typeof merged.providerPreset === "string" ? merged.providerPreset : DEFAULT_SETTINGS.providerPreset,
@@ -165,7 +171,7 @@ export function sanitizeSettings(raw = {}) {
       : "auto",
     explanationLanguage: typeof merged.explanationLanguage === "string" && merged.explanationLanguage.trim()
       ? merged.explanationLanguage.trim()
-      : "match_email",
+      : DEFAULT_SETTINGS.explanationLanguage,
     customInstructions: typeof merged.customInstructions === "string" ? merged.customInstructions : "",
     personalIgnoreList: normalizeIgnoreList(merged.personalIgnoreList),
     highlightStyle: merged.highlightStyle === "underline" ? "underline" : "background",

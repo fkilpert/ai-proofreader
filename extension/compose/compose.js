@@ -214,7 +214,8 @@
       position: relative;
       pointer-events: auto;
       width: 100%;
-      max-width: 860px;
+      /* Wide enough for a typical results bar in full (about 930 px) */
+      max-width: 1000px;
       background: var(--bg);
       color: var(--text);
       border: 1px solid var(--border);

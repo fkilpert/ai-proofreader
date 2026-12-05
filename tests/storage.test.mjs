@@ -136,7 +136,7 @@ test("settings saved before version 2 with the old 45 s default move to 120 s", 
   // Stored by the old version: no settingsVersion, timeout still at the old default.
   const migrated = sanitizeSettings({ model: "m", timeoutSeconds: 45 });
   assert.equal(migrated.timeoutSeconds, 120);
-  assert.equal(migrated.settingsVersion, 3);
+  assert.equal(migrated.settingsVersion, 4);
 
   // A value the user chose deliberately is kept.
   assert.equal(sanitizeSettings({ timeoutSeconds: 60 }).timeoutSeconds, 60);
@@ -153,6 +153,21 @@ test("underline saved before version 3 (the old default) moves to text marker co
   assert.equal(sanitizeSettings({ highlightStyle: "underline" }).highlightStyle, "background");
   // Chosen again after the change, it stays.
   assert.equal(sanitizeSettings({ highlightStyle: "underline", settingsVersion: 3 }).highlightStyle, "underline");
+});
+
+test("explanations are in Thunderbird's UI language by default", () => {
+  assert.equal(DEFAULT_SETTINGS.explanationLanguage, "ui");
+  assert.equal(sanitizeSettings({}).explanationLanguage, "ui");
+  assert.equal(sanitizeSettings({ explanationLanguage: "  " }).explanationLanguage, "ui");
+});
+
+test("match_email saved before version 4 (the old default) moves to the UI language once", () => {
+  assert.equal(sanitizeSettings({ explanationLanguage: "match_email", settingsVersion: 3 }).explanationLanguage, "ui");
+  assert.equal(sanitizeSettings({ explanationLanguage: "match_email" }).explanationLanguage, "ui");
+  // Any other choice is kept, and match_email chosen again after the change stays.
+  assert.equal(sanitizeSettings({ explanationLanguage: "German", settingsVersion: 3 }).explanationLanguage, "German");
+  assert.equal(sanitizeSettings({ explanationLanguage: "English", settingsVersion: 3 }).explanationLanguage, "English");
+  assert.equal(sanitizeSettings({ explanationLanguage: "match_email", settingsVersion: 4 }).explanationLanguage, "match_email");
 });
 
 test("the debug log content option defaults to off", () => {
